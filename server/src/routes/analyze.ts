@@ -106,8 +106,14 @@ router.post('/', async (req: Request, res: Response) => {
       signal: abortController.signal,
     });
 
+    log.info({ companyName }, 'graph.stream() started — waiting for node updates');
+
     for await (const chunk of stream) {
       if (clientDisconnected) break;
+
+      // Log the raw node names in this chunk so we can see exactly what LangGraph emits
+      const nodeNames = Object.keys(chunk as Record<string, unknown>);
+      log.info({ chunk: nodeNames }, 'graph.stream() chunk received');
 
       // Each chunk has one or more node names as keys
       for (const [nodeName, stateUpdate] of Object.entries(chunk as Record<string, unknown>)) {

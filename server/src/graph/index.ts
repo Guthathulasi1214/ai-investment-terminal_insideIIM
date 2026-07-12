@@ -25,6 +25,25 @@ import { RETRY_CONFIG } from '../config/constants.js';
 import { logger } from '../lib/logger.js';
 import type { AgentState } from './state.js';
 
+// Wraps a node function to emit ENTERING/LEAVING logs visible in Render logs.
+// This is the primary tool for proving execution path in production.
+function withTrace(
+  name: string,
+  fn: (state: AgentState) => Promise<Partial<AgentState>>
+): (state: AgentState) => Promise<Partial<AgentState>> {
+  return async (state: AgentState) => {
+    logger.info({ node: name, company: state.companyName }, `>>> ENTERING ${name}`);
+    try {
+      const result = await fn(state);
+      logger.info({ node: name, company: state.companyName }, `<<< LEAVING ${name} (success)`);
+      return result;
+    } catch (err) {
+      logger.error({ node: name, company: state.companyName, err }, `<<< LEAVING ${name} (ERROR)`);
+      throw err;
+    }
+  };
+}
+
 // Pass-through node — gives LangGraph a single fan-out source for the 8 parallel agents
 async function supervisorNode(state: AgentState): Promise<Partial<AgentState>> {
   logger.info(
@@ -36,14 +55,24 @@ async function supervisorNode(state: AgentState): Promise<Partial<AgentState>> {
 
 // Route to END early if identification failed or was ambiguous, avoiding null-profile crashes
 function routeAfterIdentify(state: AgentState): string {
-  if (state.isUnresolvable || state.isAmbiguous || !state.companyProfile) {
-    logger.info(
-      { isUnresolvable: state.isUnresolvable, isAmbiguous: state.isAmbiguous },
-      'Routing to END: clarification needed'
-    );
-    return 'end';
-  }
-  return 'supervisor';
+  const route = state.isUnresolvable || state.isAmbiguous || !state.companyProfile
+    ? 'end'
+    : 'supervisor';
+
+  // Log the exact values used to make this routing decision
+  logger.info(
+    {
+      isUnresolvable: state.isUnresolvable,
+      isAmbiguous: state.isAmbiguous,
+      hasCompanyProfile: !!state.companyProfile,
+      canonicalName: state.companyProfile?.canonicalName ?? null,
+      ticker: state.companyProfile?.ticker ?? null,
+      routingTo: route,
+    },
+    `routeAfterIdentify → ${route.toUpperCase()}`
+  );
+
+  return route;
 }
 
 // Retry decisionAgent once if critique fails; proceed to report if passed or retries exhausted
@@ -52,32 +81,32 @@ function routeAfterCritique(state: AgentState): string {
   const retriesLeft = state.retryCount <= RETRY_CONFIG.maxCritiqueRetries;
 
   if (failed && retriesLeft) {
-    logger.info({ retryCount: state.retryCount }, 'Critique failed — retrying decisionAgent');
+    logger.info({ retryCount: state.retryCount }, 'routeAfterCritique → decisionAgent (retry)');
     return 'decisionAgent';
   }
 
   logger.info(
     { retryCount: state.retryCount, passed: state.critiqueResult?.passedCritique },
-    'Critique complete — proceeding to finalReportAgent'
+    'routeAfterCritique → finalReportAgent'
   );
   return 'finalReportAgent';
 }
 
 const workflow = new StateGraph(AgentStateAnnotation)
-  .addNode('identifyCompany',    identifyCompanyAgent)
-  .addNode('supervisor',         supervisorNode)
-  .addNode('financialAgent',     financialAgent)
-  .addNode('newsAgent',          newsAgent)
-  .addNode('competitiveAgent',   competitiveAgent)
-  .addNode('managementAgent',    managementAgent)
-  .addNode('riskAgent',          riskAgent)
-  .addNode('sentimentAgent',     sentimentAgent)
-  .addNode('macroAgent',         macroAgent)
-  .addNode('valuationAgent',     valuationAgent)
-  .addNode('evidenceAggregator', evidenceAggregatorAgent)
-  .addNode('decisionAgent',      decisionAgent)
-  .addNode('critiqueAgent',      critiqueAgent)
-  .addNode('finalReportAgent',   finalReportAgent)
+  .addNode('identifyCompany',    withTrace('identifyCompany',    identifyCompanyAgent))
+  .addNode('supervisor',         withTrace('supervisor',         supervisorNode))
+  .addNode('financialAgent',     withTrace('financialAgent',     financialAgent))
+  .addNode('newsAgent',          withTrace('newsAgent',          newsAgent))
+  .addNode('competitiveAgent',   withTrace('competitiveAgent',   competitiveAgent))
+  .addNode('managementAgent',    withTrace('managementAgent',    managementAgent))
+  .addNode('riskAgent',          withTrace('riskAgent',          riskAgent))
+  .addNode('sentimentAgent',     withTrace('sentimentAgent',     sentimentAgent))
+  .addNode('macroAgent',         withTrace('macroAgent',         macroAgent))
+  .addNode('valuationAgent',     withTrace('valuationAgent',     valuationAgent))
+  .addNode('evidenceAggregator', withTrace('evidenceAggregator', evidenceAggregatorAgent))
+  .addNode('decisionAgent',      withTrace('decisionAgent',      decisionAgent))
+  .addNode('critiqueAgent',      withTrace('critiqueAgent',      critiqueAgent))
+  .addNode('finalReportAgent',   withTrace('finalReportAgent',   finalReportAgent))
 
   .addEdge(START, 'identifyCompany')
   .addConditionalEdges('identifyCompany', routeAfterIdentify, {
