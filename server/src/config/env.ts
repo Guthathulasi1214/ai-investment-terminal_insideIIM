@@ -4,10 +4,12 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const envSchema = z.object({
-  LLM_PROVIDER: z.enum(['gemini', 'openai', 'anthropic']).default('gemini'),
+  LLM_PROVIDER: z.enum(['gemini', 'openai', 'anthropic', 'openrouter']).default('gemini'),
   GOOGLE_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
+  OPENROUTER_API_KEY: z.string().optional(),
+  OPENROUTER_MODEL: z.string().optional(),
 
   TAVILY_API_KEY: z.string().min(1, 'TAVILY_API_KEY is required'),
   FINNHUB_API_KEY: z.string().optional(),
@@ -44,6 +46,10 @@ if (data.LLM_PROVIDER === 'openai' && !data.OPENAI_API_KEY) {
 }
 if (data.LLM_PROVIDER === 'anthropic' && !data.ANTHROPIC_API_KEY) {
   console.error('❌ LLM_PROVIDER=anthropic requires ANTHROPIC_API_KEY to be set.');
+  process.exit(1);
+}
+if (data.LLM_PROVIDER === 'openrouter' && !data.OPENROUTER_API_KEY) {
+  console.error('❌ LLM_PROVIDER=openrouter requires OPENROUTER_API_KEY to be set.');
   process.exit(1);
 }
 

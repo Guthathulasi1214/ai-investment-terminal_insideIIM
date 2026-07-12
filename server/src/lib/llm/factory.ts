@@ -6,6 +6,7 @@ import type { ILLMProvider } from './types.js';
 import { GeminiProvider } from './providers/gemini.js';
 import { OpenAIProvider } from './providers/openai.js';
 import { AnthropicProvider } from './providers/anthropic.js';
+import { OpenRouterProvider } from './providers/openrouter.js';
 
 // Factory function
 
@@ -24,6 +25,11 @@ function createLLMProvider(): ILLMProvider {
       logger.info({ provider: 'anthropic', model: 'claude-3-5-sonnet-20241022' }, 'LLM provider initialized');
       return new AnthropicProvider();
 
+    case 'openrouter': {
+      const model = env.OPENROUTER_MODEL ?? 'openrouter/auto';
+      logger.info({ provider: 'openrouter', model }, 'LLM provider initialized');
+      return new OpenRouterProvider();
+    }
     default:
       throw new Error(`Unsupported LLM_PROVIDER: ${env.LLM_PROVIDER}`);
   }
