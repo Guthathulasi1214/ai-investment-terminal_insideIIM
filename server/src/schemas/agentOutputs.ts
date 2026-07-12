@@ -1,8 +1,5 @@
 
-
 import { z } from 'zod';
-
-// Shared primitives
 
 export const CitationSchema = z.object({
   title: z.string().describe('Title of the source document or page'),
@@ -13,7 +10,7 @@ export const CitationSchema = z.object({
 });
 export type Citation = z.infer<typeof CitationSchema>;
 
-// 1. identifyCompany output
+// identifyCompany output
 
 export const CompanyProfileSchema = z.object({
   canonicalName: z.string().describe('Official registered company name'),
@@ -35,7 +32,7 @@ export const CompanyProfileSchema = z.object({
 });
 export type CompanyProfile = z.infer<typeof CompanyProfileSchema>;
 
-// 2. financialAgent output
+// financialAgent output
 
 export const FinancialMetricsSchema = z.object({
   // Income statement
@@ -57,7 +54,6 @@ export const FinancialMetricsSchema = z.object({
   freeCashflow: z.number().optional().describe('Free cash flow in absolute USD dollars (e.g. 90000000000 for $90B). Omit if unknown, never use 0 as a placeholder.'),
   freeCashflowYield: z.number().optional().describe('FCF yield as a decimal between 0 and 1 (e.g. 0.035 means 3.5%). Omit if unknown.'),
 
-  // Summary assessment
   financialStrengthScore: z.number().min(0).max(100).describe('0-100 score for overall financial health'),
   financialStrengthRationale: z.string().describe('2-3 sentence explanation of the score'),
   redFlags: z.array(z.string()).describe('List of financial red flags if any, empty array if none'),
@@ -65,7 +61,7 @@ export const FinancialMetricsSchema = z.object({
 });
 export type FinancialMetrics = z.infer<typeof FinancialMetricsSchema>;
 
-// 3. newsAgent output
+// newsAgent output
 
 export const NewsItemSchema = z.object({
   headline: z.string().describe('News headline'),
@@ -73,7 +69,7 @@ export const NewsItemSchema = z.object({
   sentiment: z.enum(['very_positive', 'positive', 'neutral', 'negative', 'very_negative']).describe('Sentiment of this news item'),
   impact: z.enum(['high', 'medium', 'low']).describe('Potential impact on investment thesis'),
   category: z.enum(['earnings', 'product', 'legal', 'management', 'macro', 'competition', 'partnership', 'general']).describe('News category'),
-  date: z.string().optional().describe('Publication date in ISO 8601 format (YYYY-MM-DD) if known, e.g. "2025-06-15". Omit if date is not clearly known — do NOT guess or fabricate a date.'),
+  date: z.string().optional().describe('Publication date in ISO 8601 format (YYYY-MM-DD) if known, e.g. \"2025-06-15\". Omit if date is not clearly known — do NOT guess or fabricate a date.'),
   url: z.string().describe('Full URL of the news article'),
   source: z.string().describe('News source name e.g. Reuters, Bloomberg, CNBC'),
 });
@@ -89,7 +85,7 @@ export const NewsAnalysisSchema = z.object({
 });
 export type NewsAnalysis = z.infer<typeof NewsAnalysisSchema>;
 
-// 4. competitiveAgent output
+// competitiveAgent output
 
 export const CompetitorSchema = z.object({
   name: z.string().describe('Competitor company name'),
@@ -113,7 +109,7 @@ export const CompetitivePositionSchema = z.object({
 });
 export type CompetitivePosition = z.infer<typeof CompetitivePositionSchema>;
 
-// 5. managementAgent output
+// managementAgent output
 
 const createExecutiveSchema = () => z.object({
   name: z.string().describe('Executive name'),
@@ -130,8 +126,8 @@ export const ManagementQualitySchema = z.object({
   keyExecutives: z.array(createExecutiveSchema()).describe('Other notable executives'),
   insiderOwnership: z.number().optional().describe('Insider ownership as a plain percentage number between 0 and 100 (e.g. 3.5 means 3.5%, NOT 0.035). Omit if unknown.'),
   recentInsiderActivity: z.string().optional().describe('Recent insider buying/selling summary'),
-  boardIndependence: z.string().optional().describe('Board independence as a human-readable string e.g. "80%" or "8 of 10 directors"'),
-  governanceScore: z.string().optional().describe('Governance rating if available e.g. "AAA" or "72/100"'),
+  boardIndependence: z.string().optional().describe('Board independence as a human-readable string e.g. \"80%\" or \"8 of 10 directors\"'),
+  governanceScore: z.string().optional().describe('Governance rating if available e.g. \"AAA\" or \"72/100\"'),
   capitalAllocationHistory: z.string().describe('Track record of capital allocation decisions'),
   redFlags: z.array(z.string()).describe('Management red flags if any, empty array if none'),
   managementScore: z.number().min(0).max(100).describe('0-100 management quality score'),
@@ -140,7 +136,7 @@ export const ManagementQualitySchema = z.object({
 });
 export type ManagementQuality = z.infer<typeof ManagementQualitySchema>;
 
-// 6. riskAgent output
+// riskAgent output
 
 export const RiskItemSchema = z.object({
   category: z.enum(['business', 'regulatory', 'financial', 'operational', 'macro', 'competitive', 'esg', 'geopolitical']).describe('Risk category'),
@@ -161,10 +157,10 @@ export const RiskAssessmentSchema = z.object({
 });
 export type RiskAssessment = z.infer<typeof RiskAssessmentSchema>;
 
-// 7. sentimentAgent output
+// sentimentAgent output
 
 export const SentimentAnalysisSchema = z.object({
-  analystRating: z.string().optional().describe('Consensus analyst rating e.g. "Buy", "Hold", "Sell", "Outperform"'),
+  analystRating: z.string().optional().describe('Consensus analyst rating e.g. \"Buy\", \"Hold\", \"Sell\", \"Outperform\"'),
   analystPriceTarget: z.number().optional().describe('Average analyst 12-month price target in USD (e.g. 220.50). Omit if unknown.'),
   analystCount: z.number().optional().describe('Number of analysts covering the stock (e.g. 42). Omit if unknown.'),
   institutionalOwnership: z.number().optional().describe('Percentage of shares held by institutions as a plain number between 0 and 100 (e.g. 67.3 means 67.3%, NOT 0.673). Omit if unknown.'),
@@ -178,7 +174,7 @@ export const SentimentAnalysisSchema = z.object({
 });
 export type SentimentAnalysis = z.infer<typeof SentimentAnalysisSchema>;
 
-// 8. macroAgent output
+// macroAgent output
 
 export const MacroFactorsSchema = z.object({
   interestRateEnvironment: z.string().describe('Current interest rate environment and impact on company'),
@@ -195,7 +191,7 @@ export const MacroFactorsSchema = z.object({
 });
 export type MacroFactors = z.infer<typeof MacroFactorsSchema>;
 
-// 9. valuationAgent output
+// valuationAgent output
 
 export const ValuationMetricsSchema = z.object({
   // Current multiples
@@ -217,14 +213,13 @@ export const ValuationMetricsSchema = z.object({
   dcfEstimate: z.string().optional().describe('Rough DCF estimate or intrinsic value range if computable'),
   impliedUpdownside: z.string().optional().describe('Implied upside/downside from current price'),
 
-  // Assessment
   valuationScore: z.number().min(0).max(100).describe('0-100 valuation attractiveness score (100 = very attractive)'),
   valuationRationale: z.string().describe('2-3 sentence valuation summary'),
   citations: z.array(CitationSchema).describe('Sources'),
 });
 export type ValuationMetrics = z.infer<typeof ValuationMetricsSchema>;
 
-// 10. evidenceAggregator output
+// evidenceAggregator output
 
 export const ConfidenceBreakdownSchema = z.object({
   financialHealth: z.object({
@@ -273,8 +268,7 @@ export const ConfidenceBreakdownSchema = z.object({
 });
 export type ConfidenceBreakdown = z.infer<typeof ConfidenceBreakdownSchema>;
 
-// LLM-facing schema — does NOT include confidenceBreakdown (computed deterministically)
-// Avoids asking the LLM to reproduce a complex nested numeric structure
+// LLM-facing schema — confidenceBreakdown is computed deterministically, so we don't ask the LLM to reproduce it.
 export const EvidenceBundleLLMSchema = z.object({
   keyStrengths: z.array(z.string()).describe('Top 5 investment strengths identified across all research'),
   keyWeaknesses: z.array(z.string()).describe('Top 5 investment weaknesses or concerns'),
@@ -283,13 +277,13 @@ export const EvidenceBundleLLMSchema = z.object({
   aggregationNotes: z.string().describe('Notes on data quality and any gaps in research'),
 });
 
-// Full schema for state type inference (includes the computed confidenceBreakdown)
+// Full schema includes the computed confidenceBreakdown for state type inference.
 export const EvidenceBundleSchema = EvidenceBundleLLMSchema.extend({
   confidenceBreakdown: ConfidenceBreakdownSchema,
 });
 export type EvidenceBundle = z.infer<typeof EvidenceBundleSchema>;
 
-// 11. decisionAgent output
+// decisionAgent output
 
 export const InvestmentDecisionSchema = z.object({
   recommendation: z.enum(['STRONG_BUY', 'BUY', 'HOLD', 'SELL', 'STRONG_SELL']).describe('Investment recommendation'),
@@ -315,7 +309,7 @@ export const InvestmentDecisionSchema = z.object({
 });
 export type InvestmentDecision = z.infer<typeof InvestmentDecisionSchema>;
 
-// 12. critiqueAgent output
+// critiqueAgent output
 
 export const CritiqueResultSchema = z.object({
   passedCritique: z.boolean().describe('True if the decision is well-supported; false if issues found'),
@@ -329,7 +323,7 @@ export const CritiqueResultSchema = z.object({
 });
 export type CritiqueResult = z.infer<typeof CritiqueResultSchema>;
 
-// 13. finalReportAgent output — the human-readable structured report
+// finalReportAgent output
 
 export const FinalReportSchema = z.object({
   executiveSummary: z.string().describe('2-3 paragraph executive summary of the investment case'),

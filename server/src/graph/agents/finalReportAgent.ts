@@ -116,7 +116,7 @@ CITATIONS AVAILABLE:
 ${allCitations.slice(0, 20).map((c) => `- ${c.title} (${c.source}): ${c.url}`).join('\n')}`),
     ]);
 
-    // Override fields from state to ensure the report is consistent with what was actually computed
+    // Override LLM-generated fields with the values we actually computed
     const finalResult = {
       ...result,
       investmentScore: decision.investmentScore,

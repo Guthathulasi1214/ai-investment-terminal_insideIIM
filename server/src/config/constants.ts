@@ -1,4 +1,4 @@
-// Confidence rubric weights — must sum to 1.0
+// Weights must sum to 1.0
 export const CONFIDENCE_WEIGHTS = {
   financialHealth:  0.30,  // revenue growth, margins, cash flow, debt
   riskAssessment:   0.20,  // business, regulatory, macro risks

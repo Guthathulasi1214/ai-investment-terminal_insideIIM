@@ -16,7 +16,7 @@ export async function identifyCompanyAgent(state: AgentState): Promise<Partial<A
   try {
     const companyName = state.companyName.trim();
 
-    // Fetch supporting data. Each call handles its own failure gracefully.
+    // Each call handles its own failure gracefully
     const [tickerResults, wikiSummary, webSearch] = await Promise.all([
       searchTicker(companyName),
       getWikipediaSummary(companyName),
@@ -43,7 +43,6 @@ WEB SEARCH CONTEXT:
 ${webSearch.results.slice(0, 3).map((r) => `• ${r.title}: ${r.content.slice(0, 200)}`).join('\n')}
 `.trim();
 
-    // First attempt: structured output (Gemini JSON mode)
     let result;
     try {
       const model = llmProvider.getStructuredModel(CompanyProfileSchema, { temperature: 0 });
@@ -61,8 +60,7 @@ Rules:
       ]);
       logger.info({ canonicalName: result.canonicalName, ticker: result.ticker }, 'identifyCompany: structured output succeeded');
     } catch (structuredErr) {
-      // Structured output can fail on cold starts or when the model returns malformed JSON.
-      // Fall back to plain model + manual parse to avoid killing the entire graph.
+      // Structured output can fail on cold starts or malformed JSON; fall back to plain model + manual parse.
       logger.warn({ err: structuredErr, companyName }, 'identifyCompany: structured output failed, attempting plain fallback');
 
       const plainModel = llmProvider.getModel({ temperature: 0 });
@@ -93,7 +91,7 @@ Rules:
         ? fallbackResponse.content
         : JSON.stringify(fallbackResponse.content);
 
-      // Strip markdown code fences if present
+      // Strip markdown
       const jsonStr = raw.replace(/^```json?\s*/i, '').replace(/\s*```$/i, '').trim();
       const parsed = JSON.parse(jsonStr);
       result = CompanyProfileSchema.parse(parsed);
@@ -118,10 +116,9 @@ Rules:
       citations: result.citations,
     };
   } catch (err) {
-    // Log the full error so Render logs reveal exactly what went wrong
     logger.error({ err, companyName: state.companyName, errMessage: err instanceof Error ? err.message : String(err) }, 'identifyCompany: FATAL — agent failed, routing to END');
     const baseError = handleAgentError(agentName, err, startedAt);
-    // isUnresolvable routes the graph to END — avoids null-profile crashes downstream
+    // isUnresolvable routes the graph to END, preventing null-profile crashes downstream
     return { ...baseError, isUnresolvable: true, companyProfile: null };
   }
 }

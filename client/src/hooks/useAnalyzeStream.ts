@@ -1,12 +1,10 @@
 /// <reference types="vite/client" />
-// handle sse stream and race conditions
 
 import { useCallback, useRef } from 'react';
 import { useAnalysisStore } from '../store/analysisStore';
 import type { SSEEvent } from '../types';
 
-// In development: Vite proxy forwards /api → localhost:3001
-// In production:  VITE_API_URL points to the Render backend (e.g. https://your-app.onrender.com)
+// API URL setup
 const API_BASE = import.meta.env.VITE_API_URL ?? '';
 const API_URL  = `${API_BASE}/api/analyze`;
 
@@ -14,7 +12,7 @@ export function useAnalyzeStream() {
   const abortControllerRef  = useRef<AbortController | null>(null);
   const readerRef           = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null);
   const pendingTimeouts     = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-  // isDone is the hard gate: once true, all node_complete callbacks are ignored
+  // Drop events when done
   const isDone              = useRef<boolean>(false);
 
   const {
@@ -33,8 +31,8 @@ export function useAnalyzeStream() {
 
   function closeReader() {
     try {
-      readerRef.current?.cancel('done').catch(() => {/* ignore */});
-    } catch {/* ignore */}
+      readerRef.current?.cancel('done').catch(() => {});
+    } catch {}
     readerRef.current = null;
   }
 
@@ -54,8 +52,7 @@ export function useAnalyzeStream() {
   }
 
   function handleEvent(rawEvent: string, rawData: string) {
-    // Hard gate — once done, all subsequent events are silently dropped
-    if (isDone.current) return;
+    if (isDone.current) return; // hard gate — drop all events after done
 
     let payload: SSEEvent;
     try {
@@ -70,7 +67,7 @@ export function useAnalyzeStream() {
     if (payload.type === 'node_complete') {
       const { node, durationMs } = payload;
 
-      // Cancel any existing timeout for this node (deduplicates)
+      // Deduplicate updates
       const existing = pendingTimeouts.current.get(node);
       if (existing) clearTimeout(existing);
 
@@ -78,7 +75,6 @@ export function useAnalyzeStream() {
 
       const tid = setTimeout(() => {
         pendingTimeouts.current.delete(node);
-        // Guard inside the callback too — if done fired while we waited, skip
         if (!isDone.current) {
           markStepComplete(node, durationMs ?? undefined);
         }
@@ -88,10 +84,10 @@ export function useAnalyzeStream() {
 
     } else if (payload.type === 'done') {
       
-      isDone.current = true;           // gate: all future events dropped
-      cancelAllPendingTimeouts();       // kill all pending 350ms transitions
-      closeReader();                    // close the ReadableStream reader
-      setResult(payload.result, payload.executionTimeMs); // batch-complete everything
+      isDone.current = true;
+      cancelAllPendingTimeouts();
+      closeReader();
+      setResult(payload.result, payload.executionTimeMs);
 
     } else if (payload.type === 'node_error') {
       isDone.current = true;
@@ -102,13 +98,12 @@ export function useAnalyzeStream() {
   }
 
   const startStream = useCallback(async (companyName: string) => {
-    // Tear down any existing stream
-    isDone.current = true;            // stop previous event handlers
+    // Reset stream state
+    isDone.current = true;
     cancelAllPendingTimeouts();
     closeReader();
     abortControllerRef.current?.abort();
 
-    // Reset for new stream
     isDone.current = false;
     abortControllerRef.current = new AbortController();
 
@@ -144,7 +139,7 @@ export function useAnalyzeStream() {
 
         if (done) {
           console.info('[SSE] Stream closed by server');
-          // If done event never arrived (e.g. server crash), force an error
+          // Handle unexpected close
           if (!isDone.current) {
             setError('Stream ended unexpectedly. The server may have crashed.');
           }
@@ -161,7 +156,6 @@ export function useAnalyzeStream() {
           if (!trimmed) continue;
           const parsed = parseSSEBlock(trimmed);
           if (parsed) handleEvent(parsed.event, parsed.data);
-          // Stop reading once done (reader.cancel() makes subsequent reads resolve immediately)
           if (isDone.current) break;
         }
 
@@ -173,7 +167,7 @@ export function useAnalyzeStream() {
         console.info('[SSE] Aborted by user');
         return;
       }
-      if (isDone.current) return; // stream was closed intentionally by done handler
+      if (isDone.current) return; // Handled by done
       console.error('[SSE] Error:', err);
       cancelAllPendingTimeouts();
       isDone.current = true;

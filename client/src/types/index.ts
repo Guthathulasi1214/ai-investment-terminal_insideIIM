@@ -12,7 +12,7 @@ export interface AnalysisStep {
 
 export interface ExecutionStats {
   totalMs: number;          // wall-clock from backend (done.executionTimeMs)
-  agentCount: number;       // completed agent count
+  agentCount: number;
   totalAgents: number;
   longestAgent: { node: string; label: string; durationMs: number } | null;
   fastestAgent: { node: string; label: string; durationMs: number } | null;
@@ -20,13 +20,11 @@ export interface ExecutionStats {
   cached: boolean;
 }
 
-// SSE event types
-
 export interface SSENodeCompleteEvent {
   type: 'node_complete';
   node: string;
   label: string;
-  durationMs: number | null;  // per-agent wall-clock time from the server
+  durationMs: number | null;
   data: Record<string, unknown>;
   timestamp: string;
 }
@@ -46,8 +44,6 @@ export interface SSEErrorEvent {
 }
 
 export type SSEEvent = SSENodeCompleteEvent | SSEDoneEvent | SSEErrorEvent;
-
-// Analysis result shapes (mirrors AgentState)
 
 export interface Citation {
   title: string;

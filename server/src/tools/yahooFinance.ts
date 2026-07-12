@@ -1,12 +1,9 @@
 
-
 import yahooFinance from 'yahoo-finance2';
 
 import { globalCache } from '../lib/cache/memoryCache.js';
 import { logger } from '../lib/logger.js';
 import { YAHOO_MODULES } from '../config/constants.js';
-
-// Types
 
 export interface YahooFinancialData {
   ticker: string;
@@ -15,7 +12,6 @@ export interface YahooFinancialData {
   currency: string;
   marketCap: number | null;
 
-  // Profitability
   totalRevenue: number | null;
   revenueGrowth: number | null;      // YoY as decimal e.g. 0.12 = 12%
   earningsGrowth: number | null;
@@ -24,12 +20,10 @@ export interface YahooFinancialData {
   profitMargins: number | null;
   ebitdaMargins: number | null;
 
-  // Balance sheet / cash flow
   freeCashflow: number | null;
   totalDebt: number | null;
   totalCash: number | null;
 
-  // Valuation multiples
   trailingPE: number | null;
   forwardPE: number | null;
   pegRatio: number | null;
@@ -38,16 +32,13 @@ export interface YahooFinancialData {
   enterpriseToRevenue: number | null;
   enterpriseToEbitda: number | null;
 
-  // Price context
   fiftyTwoWeekHigh: number | null;
   fiftyTwoWeekLow: number | null;
   beta: number | null;
 
-  // Analyst sentiment
   recommendationMean: number | null;   // 1=Strong Buy → 5=Strong Sell
   numberOfAnalystOpinions: number | null;
 
-  // Earnings
   trailingEps: number | null;
   forwardEps: number | null;
 }
@@ -58,8 +49,6 @@ export interface YahooSearchResult {
   exchange: string;
   type: string;
 }
-
-// Repository functions
 
 export async function searchTicker(query: string): Promise<YahooSearchResult[]> {
   const cacheKey = `search:${query.toLowerCase()}`;
@@ -85,6 +74,7 @@ export async function searchTicker(query: string): Promise<YahooSearchResult[]> 
   }
 }
 
+// Deduplicates concurrent requests for the same ticker
 const pendingFinancialRequests = new Map<string, Promise<YahooFinancialData | null>>();
 
 export async function getFinancialData(ticker: string): Promise<YahooFinancialData | null> {

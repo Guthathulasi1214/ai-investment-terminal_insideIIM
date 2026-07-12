@@ -45,7 +45,7 @@ function formatDuration(ms: number): string {
 }
 
 function StepIcon({ status, isComplete }: { status: AnalysisStep['status']; isComplete: boolean }) {
-  // Force completed icon once the analysis is done — prevents any stale spinner
+  // Snap to completed once the analysis finishes — prevents stale spinners
   const effective = isComplete && status === 'running' ? 'completed' : status;
   if (effective === 'completed') return <Check className="w-3.5 h-3.5 text-brand-500" />;
   if (effective === 'running')   return <Loader2 className="w-3.5 h-3.5 text-teal-500 animate-spin" />;
@@ -62,7 +62,6 @@ function StepRow({ step, isComplete }: { step: AnalysisStep; isComplete: boolean
     skipped:   'text-slate-600',
   };
 
-  // Force effective status to completed once the analysis finishes
   const effectiveStatus = isComplete && step.status === 'running' ? 'completed' : step.status;
 
   return (
@@ -82,7 +81,6 @@ function StepRow({ step, isComplete }: { step: AnalysisStep; isComplete: boolean
           </motion.p>
         )}
       </div>
-      {/* Duration badge */}
       {step.durationMs != null && step.durationMs > 0 && (
         <span className="text-[10px] font-mono text-slate-500 flex-shrink-0 tabular-nums">
           {formatDuration(step.durationMs)}
@@ -103,14 +101,12 @@ export function StepTracker() {
 
   const isComplete   = status === 'complete';
   const runningStep  = steps.find((s) => s.status === 'running');
-  // Only show the live message when actively analyzing and there is a running step
+  // Only show live message while actively analyzing
   const liveMessage  = !isComplete && runningStep ? STATUS_MESSAGES[runningStep.node] ?? null : null;
-
 
   return (
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="terminal-card w-full max-w-2xl mx-auto overflow-hidden">
 
-      {/* Completion banner */}
       <AnimatePresence>
         {isComplete && executionStats && (
           <motion.div
@@ -140,7 +136,6 @@ export function StepTracker() {
       </AnimatePresence>
 
       <div className="p-5">
-        {/* Header */}
         <div className="mb-5 pb-4 border-b border-slate-700">
           <div className="flex items-start justify-between mb-3">
             <div>
@@ -179,11 +174,9 @@ export function StepTracker() {
           </div>
         </div>
 
-        {/* Steps */}
         <div className="space-y-0">
           {steps.slice(0, 1).map((s) => <StepRow key={s.node} step={s} isComplete={isComplete} />)}
 
-          {/* Parallel group */}
           <div className="ml-2 pl-4 border-l border-slate-700 my-2 py-1">
             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
               Parallel Workers

@@ -1,5 +1,4 @@
 
-
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import crypto from 'crypto';
@@ -10,8 +9,6 @@ import type { AgentState } from '../graph/state.js';
 
 const router = Router();
 
-// Request validation schema
-
 const AnalyzeRequestSchema = z.object({
   companyName: z
     .string()
@@ -20,13 +17,11 @@ const AnalyzeRequestSchema = z.object({
     .trim(),
 });
 
-// SSE helper functions
-
 function writeSSEEvent(res: Response, event: string, data: unknown): void {
   if (res.writableEnded) return;
   res.write(`event: ${event}\n`);
   res.write(`data: ${JSON.stringify(data)}\n\n`);
-  // Force flush for nginx / proxies
+  // Flush for proxies
   if (typeof (res as any).flush === 'function') {
     (res as any).flush();
   }
@@ -40,13 +35,10 @@ function startHeartbeat(res: Response): NodeJS.Timeout {
   }, 15_000);
 }
 
-// POST /api/analyze
-
 router.post('/', async (req: Request, res: Response) => {
   const requestId = crypto.randomUUID();
   const log = logger.child({ requestId, route: 'analyze' });
 
-  // Parse and validate body
   const parsed = AnalyzeRequestSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -61,17 +53,15 @@ router.post('/', async (req: Request, res: Response) => {
 
   log.info({ companyName }, 'Analysis request received');
 
-  // Set SSE headers BEFORE any async work
+  // Set SSE headers
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
-  res.setHeader('X-Accel-Buffering', 'no'); // Disable nginx buffering
+  res.setHeader('X-Accel-Buffering', 'no'); // disable nginx buffering
   res.flushHeaders();
 
-  // Heartbeat to keep connection alive during long operations
   const heartbeatInterval = startHeartbeat(res);
 
-  // Track client disconnection and abort LangGraph
   let clientDisconnected = false;
   const abortController = new AbortController();
   
@@ -89,16 +79,13 @@ router.post('/', async (req: Request, res: Response) => {
   };
 
   try {
-    // Array fields that use append reducers in AgentState — must be concatenated on accumulation
+    // Handle reducers
     const ARRAY_FIELDS = new Set(['agentExecutionLog', 'researchTimeline', 'citations']);
-    // Error field uses merge reducer
     const MERGE_FIELDS = new Set(['errors', 'tokenUsage']);
 
-    // Track which nodes have already been emitted (updates mode can emit a node multiple times)
+    // Track emitted nodes
     const emittedNodes = new Set<string>();
 
-    // Use "updates" mode: each chunk = { nodeName: partialStateUpdate }
-    // We accumulate partial updates to reconstruct full state at the end
     const accumulatedState: Record<string, unknown> = { ...initialState };
 
     const stream = await investmentGraph.stream(initialState, {
@@ -111,22 +98,18 @@ router.post('/', async (req: Request, res: Response) => {
     for await (const chunk of stream) {
       if (clientDisconnected) break;
 
-      // Log the raw node names in this chunk so we can see exactly what LangGraph emits
       const nodeNames = Object.keys(chunk as Record<string, unknown>);
       log.info({ chunk: nodeNames }, 'graph.stream() chunk received');
 
-      // Each chunk has one or more node names as keys
       for (const [nodeName, stateUpdate] of Object.entries(chunk as Record<string, unknown>)) {
         if (clientDisconnected) break;
 
-        // Merge update into accumulated state with proper reducer semantics
         if (stateUpdate && typeof stateUpdate === 'object') {
           for (const [key, value] of Object.entries(stateUpdate as Record<string, unknown>)) {
             if (ARRAY_FIELDS.has(key) && Array.isArray(value)) {
-              // Append reducer: concat arrays
               const existing = Array.isArray(accumulatedState[key]) ? (accumulatedState[key] as unknown[]) : [];
-              // For citations: deduplicate by URL
               if (key === 'citations') {
+                // Dedup citations
                 const seen = new Set(existing.map((c: any) => c.url));
                 const novel = (value as any[]).filter((c: any) => !seen.has(c.url));
                 accumulatedState[key] = [...existing, ...novel];
@@ -134,10 +117,8 @@ router.post('/', async (req: Request, res: Response) => {
                 accumulatedState[key] = [...existing, ...value];
               }
             } else if (MERGE_FIELDS.has(key) && value && typeof value === 'object') {
-              // Merge reducer: spread objects
               accumulatedState[key] = { ...(accumulatedState[key] as object ?? {}), ...(value as object) };
             } else {
-              // Last-write-wins for scalar and structured fields
               accumulatedState[key] = value;
             }
           }
@@ -147,7 +128,7 @@ router.post('/', async (req: Request, res: Response) => {
         const isFirstEmit = !emittedNodes.has(nodeName);
         emittedNodes.add(nodeName);
 
-        // Extract per-agent duration from the execution log in this state update
+        // Get duration
         let durationMs: number | null = null;
         if (stateUpdate && typeof stateUpdate === 'object') {
           const logEntries = (stateUpdate as any).agentExecutionLog;
@@ -176,7 +157,6 @@ router.post('/', async (req: Request, res: Response) => {
       const executionTimeMs = Date.now() - startedAt;
       const finalState = accumulatedState as any;
 
-      // If the graph exited early (no finalReport), log the reason so Render logs surface it
       if (!finalState.finalReport) {
         log.warn(
           {
@@ -190,7 +170,6 @@ router.post('/', async (req: Request, res: Response) => {
         );
       }
 
-      // Emit final done event with fully accumulated state
       writeSSEEvent(res, SSE_EVENTS.DONE, {
         type: SSE_EVENTS.DONE,
         result: accumulatedState,

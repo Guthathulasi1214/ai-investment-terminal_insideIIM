@@ -1,11 +1,10 @@
 
-
 import { globalCache } from '../lib/cache/memoryCache.js';
 import { logger } from '../lib/logger.js';
 
 export interface WikipediaSummary {
   title: string;
-  extract: string;      // Plain text intro paragraph
+  extract: string;      // Plain-text intro paragraph
   url: string;
   thumbnail: string | null;
 }
@@ -16,7 +15,7 @@ export async function getWikipediaSummary(query: string): Promise<WikipediaSumma
   if (cached) return cached;
 
   try {
-    // Step 1: Search for the closest page title
+    // Step 1: find the closest page title via opensearch
     const searchUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(query)}&limit=1&format=json&origin=*`;
     const searchRes = await fetch(searchUrl);
     const searchData = await searchRes.json() as any[];
@@ -29,7 +28,7 @@ export async function getWikipediaSummary(query: string): Promise<WikipediaSumma
 
     const title = titles[0];
 
-    // Step 2: Fetch the summary for that page
+    // Step 2: fetch the summary for that page
     const summaryUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
     const summaryRes = await fetch(summaryUrl, {
       headers: { 'User-Agent': 'AI-Investment-Research-Agent/1.0' },

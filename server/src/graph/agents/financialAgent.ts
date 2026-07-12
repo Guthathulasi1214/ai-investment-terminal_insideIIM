@@ -33,7 +33,7 @@ export async function financialAgent(state: AgentState): Promise<Partial<AgentSt
       }),
     ]);
 
-    // Margins are shown in both forms so the LLM knows exactly what decimal to output
+    // Margins shown in both forms so the LLM knows which decimal to output
     const yahooContext = yahooData
       ? `
 YAHOO FINANCE DATA (use these exact values — do NOT round to 0):

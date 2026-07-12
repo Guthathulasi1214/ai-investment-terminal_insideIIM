@@ -1,4 +1,4 @@
-// fix llm percentage output
+// Handles both decimal (0.67) and percentage (67) forms from LLM output
 
 export function formatCurrency(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—';
@@ -18,16 +18,12 @@ export function formatPct(value: number | null | undefined, decimals = 1): strin
 
 export function formatOwnershipPct(value: number | null | undefined, decimals = 1): string {
   if (value === null || value === undefined) return '—';
-  // Normalise to 0–100 range
   let pct: number;
   if (value > 0 && value <= 1) {
-    // Decimal form: 0.67 → 67
-    pct = value * 100;
+    pct = value * 100; // decimal form: 0.67 → 67
   } else {
-    // Already a percentage (or near 0)
-    pct = value;
+    pct = value; // already a percentage
   }
-  // Clamp to sane range for ownership (>100% is impossible)
   if (pct > 100) pct = 100;
   if (pct < 0)   pct = 0;
   return `${pct.toFixed(decimals)}%`;
@@ -44,19 +40,18 @@ export function formatDate(
 ): string {
   if (value === null || value === undefined || value === '') return 'Date unavailable';
 
-  // Try parsing as a number (Unix timestamp in ms or s)
+  // Unix timestamp — support both ms and s
   if (typeof value === 'number') {
     const d = new Date(value > 1e10 ? value : value * 1000);
     return isNaN(d.getTime()) ? 'Date unavailable' : d.toLocaleDateString('en-US', options);
   }
 
-  // Try direct Date constructor
   const direct = new Date(value);
   if (!isNaN(direct.getTime())) {
     return direct.toLocaleDateString('en-US', options);
   }
 
-  // Try common numeric formats: YYYYMMDD
+  // Handle YYYYMMDD strings
   const yyyymmdd = /^(\d{4})(\d{2})(\d{2})$/.exec(value);
   if (yyyymmdd) {
     const d = new Date(`${yyyymmdd[1]}-${yyyymmdd[2]}-${yyyymmdd[3]}`);
@@ -75,4 +70,3 @@ export function formatScore(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—';
   return `${Math.round(value)}/100`;
 }
-

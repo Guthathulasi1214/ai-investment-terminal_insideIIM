@@ -1,5 +1,4 @@
 
-
 import { create } from 'zustand';
 import type { AnalysisResult, AnalysisStep, ExecutionStats } from '../types';
 import { NODE_STEPS } from './nodeSteps';
@@ -7,7 +6,6 @@ import { NODE_STEPS } from './nodeSteps';
 export type AppStatus = 'idle' | 'analyzing' | 'complete' | 'error' | 'clarification_needed';
 
 interface AnalysisStore {
-  // State
   status: AppStatus;
   companyName: string;
   steps: AnalysisStep[];
@@ -17,7 +15,6 @@ interface AnalysisStore {
   history: Array<{ companyName: string; result: AnalysisResult; timestamp: string }>;
   executionStats: ExecutionStats | null;
 
-  // Actions
   startAnalysis: (companyName: string) => void;
   markStepRunning: (node: string) => void;
   markStepComplete: (node: string, durationMs?: number | null) => void;
@@ -50,7 +47,7 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
 
   markStepRunning: (node) =>
     set((state) => {
-      // No-op if stream already finished — prevents any stale callback from reopening a spinner
+      // No-op if stream already finished — prevents stale callbacks from reopening a spinner
       if (state.status === 'complete' || state.status === 'error') return {};
       return {
         steps: state.steps.map((s) =>
@@ -87,15 +84,13 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
         ...state.history.slice(0, 9),
       ];
 
-      // Mark ALL steps that haven't explicitly completed/errored as completed.
-      // This prevents any lingering "running" spinner after the stream closes.
+      // Force all pending/running steps to completed so no spinner lingers after stream closes
       const completedSteps = state.steps.map((s) =>
         s.status === 'running' || s.status === 'pending'
           ? { ...s, status: 'completed' as const, completedAt: new Date().toISOString() }
           : s
       );
 
-      // Build execution stats from completed steps
       const timedSteps = completedSteps.filter((s) => s.durationMs != null && s.durationMs > 0);
       const agentCount = completedSteps.filter((s) => s.status === 'completed').length;
 

@@ -1,10 +1,6 @@
-// Graph topology:
-//   START → identifyCompany
-//     → (ambiguous/unresolvable) → END
-//     → (resolved) → supervisor → [8 parallel agents] → evidenceAggregator
-//     → decisionAgent → critiqueAgent
-//       → (failed & retries left) → decisionAgent
-//       → (passed or exhausted) → finalReportAgent → END
+// Flow: START → identifyCompany → (ambiguous/unresolvable) → END
+//               → supervisor → [8 parallel agents] → evidenceAggregator
+//               → decisionAgent → critiqueAgent → (retry or) → finalReportAgent → END
 
 import { StateGraph, START, END } from '@langchain/langgraph';
 import { AgentStateAnnotation } from './state.js';
@@ -25,8 +21,7 @@ import { RETRY_CONFIG } from '../config/constants.js';
 import { logger } from '../lib/logger.js';
 import type { AgentState } from './state.js';
 
-// Wraps a node function to emit ENTERING/LEAVING logs visible in Render logs.
-// This is the primary tool for proving execution path in production.
+// Wraps a node with ENTERING/LEAVING logs — useful for tracing execution in production.
 function withTrace(
   name: string,
   fn: (state: AgentState) => Promise<Partial<AgentState>>
@@ -44,7 +39,7 @@ function withTrace(
   };
 }
 
-// Pass-through node — gives LangGraph a single fan-out source for the 8 parallel agents
+// Pass-through node that gives LangGraph a single fan-out point for the 8 parallel agents.
 async function supervisorNode(state: AgentState): Promise<Partial<AgentState>> {
   logger.info(
     { company: state.companyProfile?.canonicalName, ticker: state.companyProfile?.ticker },
@@ -53,13 +48,12 @@ async function supervisorNode(state: AgentState): Promise<Partial<AgentState>> {
   return {};
 }
 
-// Route to END early if identification failed or was ambiguous, avoiding null-profile crashes
+// Routes to END early if identification failed — avoids null-profile crashes downstream.
 function routeAfterIdentify(state: AgentState): string {
   const route = state.isUnresolvable || state.isAmbiguous || !state.companyProfile
     ? 'end'
     : 'supervisor';
 
-  // Log the exact values used to make this routing decision
   logger.info(
     {
       isUnresolvable: state.isUnresolvable,
@@ -75,7 +69,7 @@ function routeAfterIdentify(state: AgentState): string {
   return route;
 }
 
-// Retry decisionAgent once if critique fails; proceed to report if passed or retries exhausted
+// Retries decisionAgent once on critique failure; proceeds to report if passed or retries exhausted.
 function routeAfterCritique(state: AgentState): string {
   const failed = state.critiqueResult !== null && !state.critiqueResult.passedCritique;
   const retriesLeft = state.retryCount <= RETRY_CONFIG.maxCritiqueRetries;
@@ -114,7 +108,7 @@ const workflow = new StateGraph(AgentStateAnnotation)
     end: END,
   })
 
-  // Fan-out to 8 agents in parallel
+  // Fan-out to 8 parallel agents
   .addEdge('supervisor', 'financialAgent')
   .addEdge('supervisor', 'newsAgent')
   .addEdge('supervisor', 'competitiveAgent')

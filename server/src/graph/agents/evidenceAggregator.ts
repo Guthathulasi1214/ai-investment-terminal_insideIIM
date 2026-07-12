@@ -22,7 +22,7 @@ export async function evidenceAggregatorAgent(state: AgentState): Promise<Partia
     const management = state.managementQuality?.managementScore ?? 50;
     const sentiment  = state.sentimentAnalysis?.sentimentScore ?? 50;
 
-    // Confidence is computed deterministically here, not by the LLM, to prevent hallucination
+    // Computed here instead of by the LLM to avoid hallucinated scores
     const confidenceBreakdown = {
       financialHealth: {
         score: financial, weight: CONFIDENCE_WEIGHTS.financialHealth,
