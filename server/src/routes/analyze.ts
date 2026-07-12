@@ -168,6 +168,21 @@ router.post('/', async (req: Request, res: Response) => {
 
     if (!clientDisconnected) {
       const executionTimeMs = Date.now() - startedAt;
+      const finalState = accumulatedState as any;
+
+      // If the graph exited early (no finalReport), log the reason so Render logs surface it
+      if (!finalState.finalReport) {
+        log.warn(
+          {
+            companyName,
+            isAmbiguous: finalState.isAmbiguous,
+            isUnresolvable: finalState.isUnresolvable,
+            hasCompanyProfile: !!finalState.companyProfile,
+            errors: finalState.errors,
+          },
+          'Graph exited without a finalReport — identifyCompany may have failed or returned ambiguous/unresolvable'
+        );
+      }
 
       // Emit final done event with fully accumulated state
       writeSSEEvent(res, SSE_EVENTS.DONE, {
