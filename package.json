@@ -1,0 +1,17 @@
+{
+  "name": "ai-investment-research-agent",
+  "version": "1.0.0",
+  "description": "AI Investment Research Agent — Multi-agent LangGraph system with React dashboard",
+  "private": true,
+  "scripts": {
+    "dev:server": "cd server && npm run dev",
+    "dev:client": "cd client && npm run dev",
+    "install:all": "cd server && npm install && cd ../client && npm install",
+    "typecheck:server": "cd server && npm run typecheck",
+    "typecheck:client": "cd client && npm run typecheck",
+    "typecheck": "npm run typecheck:server && npm run typecheck:client"
+  },
+  "keywords": ["langchain", "langgraph", "investment-research", "ai-agents", "react", "vite"],
+  "author": "",
+  "license": "UNLICENSED"
+}
