@@ -12,13 +12,18 @@ const app = express();
 
 app.use(helmet({ contentSecurityPolicy: false }));
 
-// ALLOWED_ORIGIN supports comma-separated values for multi-origin setups
+// If ALLOWED_ORIGIN is *, pass it as a string — cors treats arrays differently from a bare wildcard
+const corsOrigin = env.ALLOWED_ORIGIN === '*'
+  ? '*'
+  : env.ALLOWED_ORIGIN.split(',').map((o) => o.trim());
+
 app.use(cors({
-  origin: env.ALLOWED_ORIGIN.split(',').map((o) => o.trim()),
+  origin: corsOrigin,
   methods: ['GET', 'POST', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
   credentials: false,
 }));
+
 
 const limiter = rateLimit({
   windowMs: env.RATE_LIMIT_WINDOW_MS,
