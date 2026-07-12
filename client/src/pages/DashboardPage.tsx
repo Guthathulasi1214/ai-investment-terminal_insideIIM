@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { RefreshCw, ArrowLeft, AlertCircle } from 'lucide-react';
 import { useAnalysisStore } from '../store/analysisStore';
@@ -21,6 +22,16 @@ import { ExecutionStatsCard } from '../components/report/ExecutionStatsCard';
 
 export function DashboardPage() {
   const { status, result, reset } = useAnalysisStore();
+  const reportRef = useRef<HTMLDivElement>(null);
+
+  // scroll to report when analysis finishes
+  useEffect(() => {
+    if (status === 'complete' && reportRef.current) {
+      setTimeout(() => {
+        reportRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 300);
+    }
+  }, [status]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -74,7 +85,7 @@ export function DashboardPage() {
       )}
 
       {status === 'complete' && result?.finalReport && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+        <motion.div ref={reportRef} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
           <VerdictCard
             recommendation={result.investmentDecision!.recommendation}
             investmentScore={result.finalReport.investmentScore}
