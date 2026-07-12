@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # AI Investment Research Agent
 
 An autonomous multi-agent investment research system built with **LangGraph.js**, **LangChain**, and **React**. Given a company name, it orchestrates 8 parallel AI research agents, aggregates evidence, generates an investment decision, self-critiques it, and delivers a structured report — all streamed to the frontend in real time via SSE.
@@ -227,3 +228,7 @@ The LLM-facing schema excludes `confidenceBreakdown` (a complex nested numeric o
 6. **Structured outputs**: Zod schemas with `.describe()` on every field for reliable LLM parsing
 7. **Caching**: TTL cache in Yahoo Finance and Tavily wrappers to avoid redundant API calls
 8. **Security**: Helmet, rate limiting, Zod input validation, env key validation at startup
+=======
+# ai-investment-terminal_insideIIM
+AI Investment terminal
+>>>>>>> 6add831d77d7f5a76745b34d2457e914e9dfd063
