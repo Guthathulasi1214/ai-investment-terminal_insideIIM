@@ -12,8 +12,9 @@ import { AnthropicProvider } from './providers/anthropic.js';
 function createLLMProvider(): ILLMProvider {
   switch (env.LLM_PROVIDER) {
     case 'gemini':
-      logger.info({ provider: 'gemini', model: 'gemini-2.5-flash' }, 'LLM provider initialized');
+      logger.info({ provider: 'gemini', model: 'gemini-2.0-flash-lite' }, 'LLM provider initialized');
       return new GeminiProvider();
+
 
     case 'openai':
       logger.info({ provider: 'openai', model: 'gpt-4o' }, 'LLM provider initialized');

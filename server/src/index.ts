@@ -10,6 +10,9 @@ import healthRouter from './routes/health.js';
 
 const app = express();
 
+// Render (and most PaaS) run behind a reverse proxy — trust the first hop
+app.set('trust proxy', 1);
+
 app.use(helmet({ contentSecurityPolicy: false }));
 
 // If ALLOWED_ORIGIN is *, pass it as a string — cors treats arrays differently from a bare wildcard

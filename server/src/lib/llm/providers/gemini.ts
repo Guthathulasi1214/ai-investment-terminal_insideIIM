@@ -7,7 +7,9 @@ import { env } from '../../../config/env.js';
 
 export class GeminiProvider implements ILLMProvider {
   readonly providerName = 'gemini';
-  readonly defaultModel = 'gemini-2.5-flash';
+  // gemini-2.0-flash-lite: 1500 RPD on free tier vs gemini-2.5-flash's 20 RPD
+  readonly defaultModel = 'gemini-2.0-flash-lite';
+
 
   getModel(config: LLMConfig = {}) {
     return new ChatGoogleGenerativeAI({
