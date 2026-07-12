@@ -44,10 +44,12 @@ function formatDuration(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-function StepIcon({ status }: { status: AnalysisStep['status'] }) {
-  if (status === 'completed') return <Check className="w-3.5 h-3.5 text-brand-500" />;
-  if (status === 'running')   return <Loader2 className="w-3.5 h-3.5 text-teal-500 animate-spin" />;
-  if (status === 'error')     return <AlertCircle className="w-3.5 h-3.5 text-danger-500" />;
+function StepIcon({ status, isComplete }: { status: AnalysisStep['status']; isComplete: boolean }) {
+  // Force completed icon once the analysis is done — prevents any stale spinner
+  const effective = isComplete && status === 'running' ? 'completed' : status;
+  if (effective === 'completed') return <Check className="w-3.5 h-3.5 text-brand-500" />;
+  if (effective === 'running')   return <Loader2 className="w-3.5 h-3.5 text-teal-500 animate-spin" />;
+  if (effective === 'error')     return <AlertCircle className="w-3.5 h-3.5 text-danger-500" />;
   return <Clock className="w-3.5 h-3.5 text-slate-600" />;
 }
 
@@ -60,13 +62,13 @@ function StepRow({ step, isComplete }: { step: AnalysisStep; isComplete: boolean
     skipped:   'text-slate-600',
   };
 
-  // If global analysis is complete, never show a spinner
+  // Force effective status to completed once the analysis finishes
   const effectiveStatus = isComplete && step.status === 'running' ? 'completed' : step.status;
 
   return (
     <div className="flex items-center gap-3 py-1.5 border-b border-slate-800 last:border-0">
       <div className="w-4 flex justify-center flex-shrink-0">
-        <StepIcon status={effectiveStatus} />
+        <StepIcon status={effectiveStatus} isComplete={isComplete} />
       </div>
       <div className="flex-1 min-w-0">
         <span className={`text-xs font-medium ${colors[effectiveStatus]}`}>{step.label}</span>
@@ -99,9 +101,11 @@ export function StepTracker() {
   const completedCount = steps.filter((s) => s.status === 'completed').length;
   const progress = Math.round((completedCount / steps.length) * 100);
 
-  const runningStep  = steps.find((s) => s.status === 'running');
-  const liveMessage  = runningStep && status === 'analyzing' ? STATUS_MESSAGES[runningStep.node] : null;
   const isComplete   = status === 'complete';
+  const runningStep  = steps.find((s) => s.status === 'running');
+  // Only show the live message when actively analyzing and there is a running step
+  const liveMessage  = !isComplete && runningStep ? STATUS_MESSAGES[runningStep.node] ?? null : null;
+
 
   return (
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="terminal-card w-full max-w-2xl mx-auto overflow-hidden">
