@@ -1,234 +1,324 @@
-<<<<<<< HEAD
 # AI Investment Research Agent
 
-An autonomous multi-agent investment research system built with **LangGraph.js**, **LangChain**, and **React**. Given a company name, it orchestrates 8 parallel AI research agents, aggregates evidence, generates an investment decision, self-critiques it, and delivers a structured report — all streamed to the frontend in real time via SSE.
+## Overview
 
----
+This project is an AI-powered investment research application that helps users analyze a publicly listed company and generates an investment recommendation based on multiple factors. The user simply enters a company name, and the system performs research using multiple AI agents working together to study different aspects of the company.
 
-## Architecture
+Instead of relying on a single AI prompt, the application follows a multi-agent workflow where each agent focuses on a specific area such as financial performance, valuation, news, management quality, competition, market sentiment, macroeconomic conditions, and risk analysis. The findings are combined into a final investment report with a recommendation, confidence score, and supporting reasoning.
 
-```
-                        ┌─────────────────────────┐
-                        │    identifyCompany        │
-                        │  (Yahoo + Wikipedia + LLM)│
-                        └────────────┬────────────┘
-                        ambiguous? → END
-                                     │
-                              ┌──────▼──────┐
-                              │  supervisor  │ (fan-out coordinator)
-                              └──────┬──────┘
-                ┌─────────┬──────────┼──────────┬─────────┐
-          financial     news    competitive  management   risk
-          agent        agent    agent        agent        agent
-                ┌─────────┴──────────┼──────────┴─────────┐
-             sentiment            macro               valuation
-             agent                agent               agent
-                        └────────────┬────────────┘
-                              evidenceAggregator
-                                     │
-                               decisionAgent ◄──┐
-                                     │           │ (retry once)
-                               critiqueAgent ────┘
-                                     │
-                             finalReportAgent
-                                     │
-                                    END
-```
-
-**Total nodes:** 14 (1 identification + 1 supervisor + 8 parallel research + 4 sequential pipeline)
+The frontend also displays the progress of every research step in real time using Server-Sent Events (SSE), making the analysis process transparent to the user.
 
 ---
 
 ## Tech Stack
 
-| Layer | Technology |
-|---|---|
-| **Backend** | Node.js + Express + TypeScript |
-| **AI Orchestration** | LangGraph.js (@langchain/langgraph) |
-| **LLM (default)** | Gemini 2.5 Flash via @langchain/google-genai |
-| **LLM (optional)** | OpenAI GPT-4o, Anthropic Claude 3.5 Sonnet |
-| **Web Search** | Tavily (@tavily/core) |
-| **Financial Data** | yahoo-finance2 (no key required) |
-| **Frontend** | React 18 + Vite + TypeScript + Tailwind CSS |
-| **State** | Zustand |
-| **Animations** | Framer Motion |
-| **Streaming** | Server-Sent Events (SSE) over POST via fetch + ReadableStream |
+### Frontend
+
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- Framer Motion
+
+### Backend
+
+- Node.js
+- Express.js
+- TypeScript
+- LangChain.js
+- LangGraph.js
+
+### APIs & Services
+
+- OpenRouter (LLM)
+- Tavily Search API
+- Yahoo Finance
+- Wikipedia API
+
+### Deployment
+
+- Frontend → Vercel
+- Backend → Render
 
 ---
 
-## Quick Start
+## Features
 
-### 1. Prerequisites
+- Multi-Agent AI workflow using LangGraph
+- Parallel execution of research agents
+- Company identification and validation
+- Financial analysis
+- Market sentiment analysis
+- News analysis
+- Competition analysis
+- Valuation analysis
+- Risk analysis
+- Management quality analysis
+- Macroeconomic analysis
+- Evidence aggregation
+- AI investment recommendation
+- Confidence score generation
+- Real-time streaming using SSE
+- Live progress tracker
+- System execution logs
+- Dark mode support
+- Responsive UI
 
-- Node.js 18+
-- A Google AI API key (Gemini 2.5 Flash) — get one at [aistudio.google.com](https://aistudio.google.com)
-- A Tavily API key — get one at [tavily.com](https://tavily.com)
+---
 
-### 2. Install dependencies
+## How to Run
+
+### 1. Clone the Repository
 
 ```bash
-npm run install:all
+git clone https://github.com/Guthathulasi1214/ai-investment-terminal_insideIIM.git
 ```
 
-### 3. Configure environment
+### 2. Install Dependencies
+
+**Frontend**
 
 ```bash
-# Copy and fill the server env file
-cp server/.env.example server/.env
+cd client
+npm install
 ```
 
-Edit `server/.env`:
+**Backend**
+
+```bash
+cd ../server
+npm install
+```
+
+### 3. Configure Environment Variables
+
+Create a `.env` file inside the `server` folder:
+
 ```env
-GOOGLE_API_KEY=your_google_ai_api_key_here
-TAVILY_API_KEY=your_tavily_api_key_here
-LLM_PROVIDER=gemini
+LLM_PROVIDER=openrouter
+
+OPENROUTER_API_KEY=YOUR_OPENROUTER_API_KEY
+
+OPENROUTER_MODEL=openrouter/auto
+
+TAVILY_API_KEY=YOUR_TAVILY_API_KEY
+
+PORT=3001
+
+NODE_ENV=development
+
+ALLOWED_ORIGIN=http://localhost:5173
+
+RATE_LIMIT_MAX=10
+
+RATE_LIMIT_WINDOW_MS=60000
+
+CACHE_TTL_MS=300000
+
+LOG_LEVEL=info
 ```
 
-### 4. Start development servers
-
-Open two terminals:
+### 4. Run the Backend
 
 ```bash
-# Terminal 1 — API server (port 3001)
-npm run dev:server
-
-# Terminal 2 — React dev server (port 5173)
-npm run dev:client
+cd server
+npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173)
+### 5. Run the Frontend
 
----
-
-## LLM Provider Configuration
-
-The system is provider-agnostic via the `ILLMProvider` interface. Switch providers by setting `LLM_PROVIDER` in `.env`:
-
-| Provider | `LLM_PROVIDER` | Required Key | Default Model |
-|---|---|---|---|
-| **Gemini** (default) | `gemini` | `GOOGLE_API_KEY` | `gemini-2.5-flash` |
-| OpenAI | `openai` | `OPENAI_API_KEY` | `gpt-4o` |
-| Anthropic | `anthropic` | `ANTHROPIC_API_KEY` | `claude-3-5-sonnet-20241022` |
-
----
-
-## Agent Architecture Details
-
-### Parallel Research Phase (8 agents, concurrent)
-
-| Agent | Purpose | Tools |
-|---|---|---|
-| `financialAgent` | Revenue, margins, FCF, debt analysis | Yahoo Finance, Tavily |
-| `newsAgent` | Sentiment analysis on recent news | Tavily (multi-query) |
-| `competitiveAgent` | Moat, market position, competitors | Tavily (deep search) |
-| `managementAgent` | CEO/CFO profiles, governance, insider activity | Tavily |
-| `riskAgent` | Business, regulatory, ESG, geopolitical risks | Tavily |
-| `sentimentAgent` | Analyst ratings, institutional ownership, short interest | Yahoo Finance, Tavily |
-| `macroAgent` | Interest rates, inflation, sector tailwinds/headwinds | Tavily |
-| `valuationAgent` | P/E, EV/EBITDA, DCF estimate, peer comparison | Yahoo Finance, Tavily |
-
-### Sequential Pipeline
-
-1. **evidenceAggregator** — Computes weighted confidence score (deterministic) + synthesizes key strengths/weaknesses via LLM
-2. **decisionAgent** — Generates structured INVEST/PASS recommendation with rubric scores
-3. **critiqueAgent** — Self-reviews the decision for consistency; triggers one retry if issues found
-4. **finalReportAgent** — Produces the complete human-readable investment research report
-
-### Confidence Score Rubric (weighted)
-
-| Factor | Weight |
-|---|---|
-| Financial Health | 30% |
-| Risk Assessment | 20% |
-| News Sentiment | 15% |
-| Valuation | 15% |
-| Competitive Position | 10% |
-| Management Quality | 5% |
-| Market Sentiment | 5% |
-
----
-
-## API Reference
-
-### `POST /api/analyze`
-
-Starts an investment analysis SSE stream.
-
-**Request body:**
-```json
-{ "companyName": "Apple" }
+```bash
+cd client
+npm run dev
 ```
 
-**SSE Events emitted:**
-
-| Event | Data |
-|---|---|
-| `node_complete` | `{ node, label, data, timestamp }` |
-| `done` | `{ result: AnalysisResult, executionTimeMs }` |
-| `node_error` | `{ message, code, timestamp }` |
-
-### `GET /api/health`
-
-Returns server health status and uptime.
+Open: [http://localhost:5173](http://localhost:5173)
 
 ---
 
-## Project Structure
+## How It Works
+
+The application follows a LangGraph-based multi-agent workflow.
+
+**Step 1** — The user enters a company name.
+
+**Step 2** — The Identify Company agent validates the company and collects basic information.
+
+**Step 3** — Multiple AI agents execute in parallel:
+
+- Financial Analysis Agent
+- News Research Agent
+- Competition Agent
+- Market Sentiment Agent
+- Valuation Agent
+- Risk Analysis Agent
+- Management Analysis Agent
+- Macroeconomic Analysis Agent
+
+**Step 4** — The Evidence Aggregator combines the outputs from all research agents.
+
+**Step 5** — The Decision Agent generates an investment recommendation based on the collected evidence.
+
+**Step 6** — A Critique Agent reviews the recommendation and requests improvements if necessary.
+
+**Step 7** — The Final Report Agent prepares the complete investment report.
+
+**Step 8** — The report is streamed back to the frontend while displaying live progress updates.
+
+---
+
+## Project Architecture
 
 ```
-├── server/                    # Node.js + Express backend
-│   └── src/
-│       ├── config/            # env.ts (Zod-validated), constants.ts
-│       ├── graph/
-│       │   ├── agents/        # 14 agent node implementations
-│       │   ├── state.ts       # LangGraph AgentState with reducers
-│       │   └── index.ts       # Graph assembly (nodes + edges)
-│       ├── lib/
-│       │   ├── llm/           # Provider-agnostic LLM factory + 3 providers
-│       │   └── cache/         # In-memory TTL cache
-│       ├── schemas/           # Zod schemas for all agent outputs
-│       ├── tools/             # Yahoo Finance, Tavily, Wikipedia wrappers
-│       └── routes/            # /api/analyze (SSE), /api/health
-│
-└── client/                    # React + Vite + Tailwind frontend
-    └── src/
-        ├── components/
-        │   └── report/        # 12 report panel components
-        ├── hooks/             # useAnalyzeStream (SSE over POST)
-        ├── pages/             # LandingPage, DashboardPage
-        ├── store/             # Zustand analysis store
-        └── types/             # TypeScript types mirroring server schemas
+                 User
+                   │
+                   ▼
+           React Frontend
+                   │
+        Server-Sent Events (SSE)
+                   │
+                   ▼
+          Express Backend API
+                   │
+                   ▼
+          LangGraph StateGraph
+                   │
+      ┌────────────────────────────┐
+      │   Identify Company Agent   │
+      └────────────────────────────┘
+                   │
+      ┌────────────────────────────┐
+      │   Parallel Research Agents │
+      │                            │
+      │  • Financial Analysis      │
+      │  • News Analysis           │
+      │  • Competition Analysis    │
+      │  • Risk Analysis           │
+      │  • Management Analysis     │
+      │  • Market Sentiment        │
+      │  • Valuation               │
+      │  • Macroeconomic Analysis  │
+      └────────────────────────────┘
+                   │
+                   ▼
+         Evidence Aggregator
+                   │
+                   ▼
+          Investment Decision
+                   │
+                   ▼
+            Critique Agent
+                   │
+                   ▼
+          Final Report Agent
+                   │
+                   ▼
+      Investment Research Report
 ```
 
 ---
 
-## Key Design Decisions
+## Key Decisions & Trade-offs
 
-### Why a supervisor bridge node?
-LangGraph's `addConditionalEdges` applies to all outgoing edges from a node. To correctly route ambiguous company names to `END` (without triggering any research agents), a no-op `supervisor` node acts as the fan-out source — separate from the conditional routing logic.
+One of the biggest design decisions was using multiple specialized AI agents instead of generating the entire report using a single prompt. This makes the report more structured, easier to understand, and easier to extend in the future.
 
-### Why `streamMode: 'updates'` not `'values'`?
-Updates mode yields only what changed per node step, making it ideal for streaming progress. The server accumulates partial updates into full state using proper reducer semantics (append for arrays, merge for errors) matching the server-side LangGraph reducers.
+The application uses LangGraph to manage the workflow because it provides better control over execution order, shared state, retries, and parallel execution.
 
-### Why not EventSource for SSE?
-`EventSource` only supports GET requests. Since the company name must be sent in the request body (POST), we use `fetch` + `ReadableStream` with a manual SSE line parser.
+Server-Sent Events (SSE) were chosen to stream progress updates to the frontend. This allows users to see which research step is currently running instead of waiting for the final result.
 
-### Why split EvidenceBundleSchema?
-The LLM-facing schema excludes `confidenceBreakdown` (a complex nested numeric object), which is computed deterministically from agent scores. Asking the LLM to reproduce deterministic math introduces hallucination risk and wastes tokens.
+Since the application depends on external APIs, some financial information may occasionally be unavailable. Instead of stopping the analysis, the application continues and displays available information.
+
+One trade-off is execution time. Since several AI agents work independently before generating the final report, the analysis takes longer than a single prompt approach. However, this results in better reasoning and a more detailed report.
 
 ---
 
-## Interview Readiness — Key Topics
+## Example Runs
 
-1. **LangGraph state management**: Reducers for concurrent array writes, last-write-wins for scalar fields
-2. **Parallel execution**: Static fan-out edges from supervisor → 8 agents in one super-step
-3. **Critique loop**: ConditionalEdge uses strict `<` comparison with incremented retryCount
-4. **SSE streaming**: POST + ReadableStream vs EventSource
-5. **Provider-agnostic LLM**: Dependency Inversion — agents depend on `ILLMProvider`, not concrete classes
-6. **Structured outputs**: Zod schemas with `.describe()` on every field for reliable LLM parsing
-7. **Caching**: TTL cache in Yahoo Finance and Tavily wrappers to avoid redundant API calls
-8. **Security**: Helmet, rate limiting, Zod input validation, env key validation at startup
-=======
-# ai-investment-terminal_insideIIM
-AI Investment terminal
->>>>>>> 6add831d77d7f5a76745b34d2457e914e9dfd063
+The application has been tested with several companies including:
+
+- Apple
+- Microsoft
+- NVIDIA
+- Tesla
+- Amazon
+
+Each report includes:
+
+- Investment Recommendation
+- Confidence Score
+- Financial Health
+- Company Overview
+- Valuation Analysis
+- Market Sentiment
+- Competition Analysis
+- Risk Assessment
+- Management Quality
+- News Summary
+- Supporting Evidence
+- Analyst Report
+- System Execution Timeline
+
+---
+
+## What I Would Improve With More Time
+
+If I had more time, I would like to add:
+
+- Portfolio management
+- Historical stock price charts
+- PDF export for reports
+- User authentication
+- Saved research history
+- Better visualization using interactive charts
+- Smarter caching for repeated company searches
+- Additional fallback strategies for external API failures
+- Performance optimizations to reduce overall execution time
+
+---
+
+## AI Usage
+
+AI was intentionally used during the development of this project, as requested in the assignment.
+
+I mainly used AI as a development assistant for exploring implementation approaches, understanding LangGraph concepts, debugging issues, refining prompts, improving the UI, and solving integration problems. The generated suggestions were reviewed, modified where required, tested locally, and then integrated into the application.
+
+The overall workflow, integration of different components, debugging, deployment, and final implementation decisions were completed through multiple iterations during development.
+
+---
+
+## LLM Conversation Logs
+
+As mentioned in the assignment, the development process involved continuous interaction with an LLM.
+
+The conversations mainly included:
+
+- Planning the application architecture
+- Designing the LangGraph workflow
+- Prompt engineering
+- Debugging backend issues
+- Fixing frontend problems
+- Improving the report generation
+- Deployment troubleshooting
+- UI improvements
+- Performance optimization
+
+The complete chat history has been included separately as part of the submission for reference.
+
+---
+
+## Future Improvements
+
+Some additional ideas that could further improve the project:
+
+- Support for comparing multiple companies side by side
+- Portfolio risk analysis
+- Scheduled company monitoring
+- Email alerts for investment recommendations
+- Mobile responsive dashboard improvements
+- Better financial visualizations
+- Export reports in different formats
+- More advanced caching and background processing
+
+---
+
+Thank you for reviewing my submission.
